@@ -4,21 +4,39 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#eef3ff" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#142038" />
+    <meta id="theme-color-meta" name="theme-color" content="#eef3ff" />
+    <script>
+      // Apply the saved theme before the page draws, so there is no white flash
+      (function () {
+        try {
+          var saved = localStorage.getItem("training-picker.theme");
+          var systemDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+          if (saved === "dark" || saved === "light") {
+            document.documentElement.dataset.theme = saved;
+          }
+          var dark = saved === "dark" || (saved !== "light" && systemDark);
+          document.getElementById("theme-color-meta").setAttribute("content", dark ? "#142038" : "#eef3ff");
+        } catch (e) {}
+      })();
+    </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Training Picker" />
     <title>Training Picker</title>
-    <link rel="manifest" href="manifest.webmanifest?v=20261217-2" />
-    <link rel="icon" href="icons/icon.svg?v=20261217-2" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="icons/icon.svg?v=20261217-2" />
-    <link rel="stylesheet" href="styles.css?v=20261217-2" />
+    <link rel="manifest" href="manifest.webmanifest?v=20261217-3" />
+    <link rel="icon" href="icons/icon.svg?v=20261217-3" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon.svg?v=20261217-3" />
+    <link rel="stylesheet" href="styles.css?v=20261217-3" />
   </head>
   <body>
     <div class="app-shell">
       <header class="hero">
-        <p class="eyebrow">Training planner</p>
+        <div class="hero-top">
+          <p class="eyebrow">Training planner</p>
+          <button id="theme-button" class="button-secondary theme-button" type="button">
+            🌓 Auto
+          </button>
+        </div>
         <h1>Build your training list and let the app choose for you</h1>
         <p class="hero-copy">
           Paste each training, give it a title, and press one button to pick your
@@ -211,6 +229,6 @@
 
     <div id="celebration-layer" class="celebration-layer" aria-hidden="true"></div>
 
-    <script src="app.js?v=20261217-2"></script>
+    <script src="app.js?v=20261217-3"></script>
   </body>
 </html>

@@ -4,6 +4,7 @@ const RANDOMIZER_STATE_STORAGE_KEY = "training-picker.randomizer-state";
 const COMPLETION_COUNT_STORAGE_KEY = "training-picker.completion-count";
 // NEW: remembers which training is currently picked, so it survives closing the app
 const CURRENT_PICK_STORAGE_KEY = "training-picker.current-pick";
+const THEME_STORAGE_KEY = "training-picker.theme";
 const BACKUP_FORMAT = "training-picker-backup";
 const RECENT_PICK_LIMIT = 2;
 
@@ -39,6 +40,8 @@ const exportButton = document.getElementById("export-button");
 const importButton = document.getElementById("import-button");
 const importFileInput = document.getElementById("import-file");
 const backupMessage = document.getElementById("backup-message");
+const themeButton = document.getElementById("theme-button");
+const themeColorMeta = document.getElementById("theme-color-meta");
 
 let trainings = loadTrainings();
 let completionCount = loadCompletionCount();
@@ -91,7 +94,7 @@ function clearCurrentPick() {
 }
 
 // NEW: when the app opens, bring back the training that was picked before
-function restoreCurrentPick({ openModal = true } = {}) {
+function restoreCurrentPick({ openModal = false } = {}) {
   let savedId = null;
   try {
     savedId = localStorage.getItem(CURRENT_PICK_STORAGE_KEY);
@@ -763,6 +766,61 @@ async function handleImportFile(event) {
 
 // ---------------------------------------------------
 
+// ---------- NEW: theme (Auto / Dark / Light) ----------
+
+const THEME_LABELS = {
+  auto: "🌓 Auto",
+  dark: "🌙 Dark",
+  light: "☀️ Light",
+};
+const darkQuery = window.matchMedia?.("(prefers-color-scheme: dark)");
+
+function loadThemeSetting() {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    return stored === "dark" || stored === "light" ? stored : "auto";
+  } catch (error) {
+    return "auto";
+  }
+}
+
+function applyTheme(setting) {
+  const root = document.documentElement;
+  if (setting === "auto") {
+    delete root.dataset.theme;
+  } else {
+    root.dataset.theme = setting;
+  }
+
+  const isDark = setting === "dark" || (setting === "auto" && Boolean(darkQuery?.matches));
+  themeColorMeta?.setAttribute("content", isDark ? "#142038" : "#eef3ff");
+
+  if (themeButton) {
+    themeButton.textContent = THEME_LABELS[setting];
+    themeButton.setAttribute("aria-label", `Theme: ${setting}. Tap to change.`);
+  }
+}
+
+function cycleTheme() {
+  const order = ["auto", "dark", "light"];
+  const current = loadThemeSetting();
+  const next = order[(order.indexOf(current) + 1) % order.length];
+  try {
+    if (next === "auto") {
+      localStorage.removeItem(THEME_STORAGE_KEY);
+    } else {
+      localStorage.setItem(THEME_STORAGE_KEY, next);
+    }
+  } catch (error) {
+    console.error("Failed to save theme", error);
+  }
+  applyTheme(next);
+}
+
+darkQuery?.addEventListener?.("change", () => applyTheme(loadThemeSetting()));
+
+// ---------------------------------------------------
+
 async function handleInstallClick() {
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
@@ -871,6 +929,7 @@ subtractPointButton?.addEventListener("click", () => handleCounterAdjustment(-1)
 toggleEditorButton?.addEventListener("click", toggleEditorVisibility);
 toggleTrainingsButton?.addEventListener("click", toggleTrainingsVisibility);
 installButton?.addEventListener("click", handleInstallClick);
+themeButton?.addEventListener("click", cycleTheme);
 exportButton?.addEventListener("click", exportBackup);
 importButton?.addEventListener("click", () => importFileInput?.click());
 importFileInput?.addEventListener("change", handleImportFile);
@@ -905,6 +964,7 @@ window.addEventListener("appinstalled", () => {
   setFormMessage("Training Picker was installed on your device.", "success");
 });
 
+applyTheme(loadThemeSetting());
 renderTrainings();
 updateCompletionCountDisplay();
 setEditorCollapsed(true);

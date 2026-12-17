@@ -28,9 +28,40 @@
   font-family: Inter, "Segoe UI", Arial, sans-serif;
 }
 
-/* ---------- Colors (dark mode, follows the phone's setting) ---------- */
+/* ---------- Colors (dark mode) ----------
+   Used when the theme button is set to Dark,
+   or set to Auto and the phone is in dark mode. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0f1522;
+  --bg-top: #142038;
+  --panel: #182235;
+  --panel-border: #2a3852;
+  --surface: #1d2940;
+  --input-border: #33435f;
+  --dashed-border: #3a4b69;
+  --soft: #24324d;
+  --soft-2: #24324d;
+  --text: #e6ecf7;
+  --muted: #9aa8bf;
+  --primary: #3767ff;
+  --primary-dark: #2d57e6;
+  --accent-text: #8fa9ff;
+  --badge-text: #a9bdff;
+  --success: #4cd68e;
+  --success-bg: #173a2a;
+  --warning: #f0a84a;
+  --danger: #ff7b7b;
+  --danger-bg: #3d1f24;
+  --focus-ring: rgba(143, 169, 255, 0.3);
+  --overlay: rgba(4, 8, 16, 0.72);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
+  --modal-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
     --bg: #0f1522;
     --bg-top: #142038;
     --panel: #182235;
@@ -56,6 +87,10 @@
     --shadow: 0 16px 40px rgba(0, 0, 0, 0.35);
     --modal-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
   }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
 }
 
 * {
@@ -92,6 +127,25 @@ textarea {
 
 .hero {
   margin-bottom: 1.5rem;
+}
+
+.hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+}
+
+.hero-top .eyebrow {
+  margin: 0;
+}
+
+.theme-button {
+  padding: 0.45rem 0.85rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .eyebrow,
