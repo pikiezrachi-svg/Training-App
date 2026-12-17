@@ -1,6 +1,6 @@
 // Network-first service worker: always tries to load the newest version from
 // GitHub, and falls back to the saved copy only when there is no internet.
-const CACHE_NAME = "training-picker-2026-12-17";
+const CACHE_NAME = "training-picker-2026-12-17-2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
