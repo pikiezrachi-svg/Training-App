@@ -2,6 +2,9 @@ const STORAGE_KEY = "training-picker.trainings";
 const RECENT_PICKS_STORAGE_KEY = "training-picker.recent-picks";
 const RANDOMIZER_STATE_STORAGE_KEY = "training-picker.randomizer-state";
 const COMPLETION_COUNT_STORAGE_KEY = "training-picker.completion-count";
+// NEW: remembers which training is currently picked, so it survives closing the app
+const CURRENT_PICK_STORAGE_KEY = "training-picker.current-pick";
+const BACKUP_FORMAT = "training-picker-backup";
 const RECENT_PICK_LIMIT = 2;
 
 const form = document.getElementById("training-form");
@@ -31,6 +34,11 @@ const closeModalButton = document.getElementById("close-modal");
 const closeModalFooterButton = document.getElementById("close-modal-footer");
 const completeTrainingButton = document.getElementById("complete-training");
 const celebrationLayer = document.getElementById("celebration-layer");
+// NEW: backup controls
+const exportButton = document.getElementById("export-button");
+const importButton = document.getElementById("import-button");
+const importFileInput = document.getElementById("import-file");
+const backupMessage = document.getElementById("backup-message");
 
 let trainings = loadTrainings();
 let completionCount = loadCompletionCount();
@@ -62,6 +70,46 @@ function loadCompletionCount() {
 
 function persistCompletionCount() {
   localStorage.setItem(COMPLETION_COUNT_STORAGE_KEY, String(completionCount));
+}
+
+// NEW: save / clear the current pick
+function persistCurrentPick(trainingId) {
+  try {
+    if (trainingId) {
+      localStorage.setItem(CURRENT_PICK_STORAGE_KEY, trainingId);
+    } else {
+      localStorage.removeItem(CURRENT_PICK_STORAGE_KEY);
+    }
+  } catch (error) {
+    console.error("Failed to save current pick", error);
+  }
+}
+
+function clearCurrentPick() {
+  lastPickedTraining = null;
+  persistCurrentPick(null);
+}
+
+// NEW: when the app opens, bring back the training that was picked before
+function restoreCurrentPick({ openModal = true } = {}) {
+  let savedId = null;
+  try {
+    savedId = localStorage.getItem(CURRENT_PICK_STORAGE_KEY);
+  } catch (error) {
+    console.error("Failed to read current pick", error);
+  }
+
+  if (!savedId) {
+    return;
+  }
+
+  const training = trainings.find((entry) => entry.id === savedId);
+  if (!training) {
+    persistCurrentPick(null);
+    return;
+  }
+
+  showRandomTraining(training, { openModal });
 }
 
 function animateCompletionCount() {
@@ -132,7 +180,6 @@ function syncRecentPicksWithTrainings() {
 }
 
 function syncRandomizerStateWithTrainings() {
-  const validIds = new Set(trainings.map((training) => training.id));
   const nextState = {};
 
   trainings.forEach((training) => {
@@ -150,6 +197,14 @@ function syncRandomizerStateWithTrainings() {
 function setFormMessage(message = "", type = "") {
   formMessage.textContent = message;
   formMessage.className = `form-message${type ? ` ${type}` : ""}`;
+}
+
+function setBackupMessage(message = "", type = "") {
+  if (!backupMessage) {
+    return;
+  }
+  backupMessage.textContent = message;
+  backupMessage.className = `form-message${type ? ` ${type}` : ""}`;
 }
 
 function formatCount(count) {
@@ -248,6 +303,9 @@ function handleTrainingCompleted() {
 
   window.setTimeout(() => {
     closeTrainingModal();
+    // NEW: the training is done, so it no longer stays as the current pick
+    clearCurrentPick();
+    updatePickerPlaceholder();
     scrollToProgressPanel(() => {
       changeCompletionCount(1, true);
       completeTrainingButton?.removeAttribute("disabled");
@@ -320,7 +378,7 @@ function updatePickerPlaceholder() {
     randomResult.className = "random-result empty-result";
     randomResult.textContent = "Save at least one training to start picking.";
     pickButton.disabled = true;
-    lastPickedTraining = null;
+    clearCurrentPick();
     recentPickIds = [];
     randomizerState = {};
     persistRecentPickIds();
@@ -431,7 +489,7 @@ function deleteTraining(id) {
   }
 
   if (lastPickedTraining?.id === id) {
-    lastPickedTraining = null;
+    clearCurrentPick();
     closeTrainingModal();
   }
 
@@ -444,8 +502,10 @@ function deleteTraining(id) {
   setFormMessage(`Deleted “${training.title}”.`, "success");
 }
 
-function showRandomTraining(training) {
+function showRandomTraining(training, { openModal = true } = {}) {
   lastPickedTraining = training;
+  // NEW: remember this pick even if the app is closed
+  persistCurrentPick(training.id);
   randomResult.className = "random-result";
   randomResult.innerHTML = "";
 
@@ -453,7 +513,8 @@ function showRandomTraining(training) {
   heading.textContent = training.title;
 
   const note = document.createElement("p");
-  note.textContent = "Chosen successfully. It is now open in reading mode.";
+  note.textContent =
+    "This is your current training. It stays here until you mark it completed or pick a new one.";
 
   const content = document.createElement("pre");
   content.className = "result-content";
@@ -463,10 +524,17 @@ function showRandomTraining(training) {
   reopenButton.type = "button";
   reopenButton.className = "action-button";
   reopenButton.textContent = "Open reading window again";
-  reopenButton.addEventListener("click", () => openTrainingModal(training));
+  reopenButton.addEventListener("click", () => {
+    if (lastPickedTraining) {
+      openTrainingModal(lastPickedTraining);
+    }
+  });
 
   randomResult.append(heading, note, content, reopenButton);
-  openTrainingModal(training);
+
+  if (openModal) {
+    openTrainingModal(training);
+  }
 }
 
 function chooseWeightedTraining(candidates) {
@@ -542,11 +610,158 @@ function pickRandomTraining() {
     return;
   }
 
+  // NEW: protect the current training from an accidental re-pick
+  if (lastPickedTraining) {
+    const confirmed = window.confirm(
+      `“${lastPickedTraining.title}” is still your current training. Pick a new one instead?`
+    );
+    if (!confirmed) {
+      return;
+    }
+  }
+
   const selectedTraining = getRandomTrainingChoice();
   updateRandomizerState(selectedTraining.id);
   rememberPickedTraining(selectedTraining.id);
   showRandomTraining(selectedTraining);
 }
+
+// ---------- NEW: backup (export / import) ----------
+
+function buildBackup() {
+  return {
+    format: BACKUP_FORMAT,
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    trainings,
+    completionCount,
+    recentPickIds,
+    randomizerState,
+    currentPickId: lastPickedTraining?.id ?? null,
+  };
+}
+
+function downloadFile(file) {
+  const url = URL.createObjectURL(file);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = file.name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function exportBackup() {
+  const json = JSON.stringify(buildBackup(), null, 2);
+  const date = new Date().toISOString().slice(0, 10);
+  // Saved as .txt so the phone's share menu accepts it (WhatsApp, Gmail, Drive...)
+  const file = new File([json], `training-picker-backup-${date}.txt`, {
+    type: "text/plain",
+  });
+
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: "Training Picker backup" });
+      setBackupMessage(
+        `Backup shared: ${formatCount(trainings.length)}, ${completionCount} points.`,
+        "success"
+      );
+      return;
+    } catch (error) {
+      if (error.name === "AbortError") {
+        setBackupMessage("Export cancelled.");
+        return;
+      }
+      console.error("Share failed, downloading instead", error);
+    }
+  }
+
+  downloadFile(file);
+  setBackupMessage(
+    `Backup saved to your Downloads folder: ${formatCount(trainings.length)}, ${completionCount} points.`,
+    "success"
+  );
+}
+
+function isValidBackup(data) {
+  return (
+    data &&
+    data.format === BACKUP_FORMAT &&
+    Array.isArray(data.trainings) &&
+    data.trainings.every(
+      (entry) =>
+        entry &&
+        typeof entry.id === "string" &&
+        typeof entry.title === "string" &&
+        typeof entry.content === "string"
+    )
+  );
+}
+
+async function handleImportFile(event) {
+  const file = event.target.files?.[0];
+  event.target.value = "";
+  if (!file) {
+    return;
+  }
+
+  let data;
+  try {
+    data = JSON.parse(await file.text());
+  } catch (error) {
+    data = null;
+  }
+
+  if (!isValidBackup(data)) {
+    setBackupMessage(
+      "This file is not a Training Picker backup. Choose the file you exported from the app.",
+      "warning"
+    );
+    return;
+  }
+
+  const importedCount = Number.isFinite(data.completionCount)
+    ? Math.max(0, Math.floor(data.completionCount))
+    : 0;
+
+  const confirmed = window.confirm(
+    `Load ${formatCount(data.trainings.length)} and ${importedCount} points from this backup?\n\n` +
+      `This replaces what is on this phone now (${formatCount(trainings.length)}, ${completionCount} points).`
+  );
+  if (!confirmed) {
+    setBackupMessage("Import cancelled.");
+    return;
+  }
+
+  closeTrainingModal();
+  trainings = data.trainings;
+  completionCount = importedCount;
+  recentPickIds = Array.isArray(data.recentPickIds) ? data.recentPickIds : [];
+  randomizerState =
+    data.randomizerState &&
+    typeof data.randomizerState === "object" &&
+    !Array.isArray(data.randomizerState)
+      ? data.randomizerState
+      : {};
+  lastPickedTraining = null;
+
+  persistTrainings();
+  persistCompletionCount();
+  persistRecentPickIds();
+  persistRandomizerState();
+  persistCurrentPick(typeof data.currentPickId === "string" ? data.currentPickId : null);
+
+  renderTrainings();
+  updateCompletionCountDisplay(true);
+  restoreCurrentPick({ openModal: false });
+  setBackupMessage(
+    `Backup loaded: ${formatCount(trainings.length)}, ${completionCount} points.`,
+    "success"
+  );
+}
+
+// ---------------------------------------------------
 
 async function handleInstallClick() {
   if (deferredInstallPrompt) {
@@ -606,6 +821,7 @@ form.addEventListener("submit", (event) => {
   }
 
   const timestamp = new Date().toISOString();
+  const editedId = editingId;
 
   if (editingId) {
     trainings = trainings.map((entry) =>
@@ -632,6 +848,15 @@ form.addEventListener("submit", (event) => {
 
   persistTrainings();
   renderTrainings();
+
+  // NEW: if you edited the current training, show the updated text
+  if (editedId && lastPickedTraining?.id === editedId) {
+    const updated = trainings.find((entry) => entry.id === editedId);
+    if (updated) {
+      showRandomTraining(updated, { openModal: false });
+    }
+  }
+
   resetForm();
 });
 
@@ -646,6 +871,9 @@ subtractPointButton?.addEventListener("click", () => handleCounterAdjustment(-1)
 toggleEditorButton?.addEventListener("click", toggleEditorVisibility);
 toggleTrainingsButton?.addEventListener("click", toggleTrainingsVisibility);
 installButton?.addEventListener("click", handleInstallClick);
+exportButton?.addEventListener("click", exportBackup);
+importButton?.addEventListener("click", () => importFileInput?.click());
+importFileInput?.addEventListener("change", handleImportFile);
 closeModalButton?.addEventListener("click", (event) => {
   event.preventDefault();
   closeTrainingModal();
@@ -682,4 +910,5 @@ updateCompletionCountDisplay();
 setEditorCollapsed(true);
 setTrainingsCollapsed(true);
 updatePickerPlaceholder();
+restoreCurrentPick();
 registerServiceWorker();

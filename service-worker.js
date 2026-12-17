@@ -1,77 +1,50 @@
-const CACHE_NAME = "training-picker-v6";
-const ASSETS_TO_CACHE = [
-  "./",
-  "./index.html",
-  "./styles.css?v=20260331-4",
-  "./app.js?v=20260331-4",
-  "./manifest.webmanifest?v=20260331-4",
-  "./icons/icon.svg?v=20260331-4",
-];
+// Network-first service worker: always tries to load the newest version from
+// GitHub, and falls back to the saved copy only when there is no internet.
+const CACHE_NAME = "training-picker-2026-12-17";
 
-self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS_TO_CACHE))
-  );
+self.addEventListener("install", () => {
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME)
-          .map((key) => caches.delete(key))
+    caches
+      .keys()
+      .then((names) =>
+        Promise.all(names.filter((name) => name !== CACHE_NAME).map((name) => caches.delete(name)))
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
-    return;
-  }
-
-  const isPageRequest =
-    event.request.mode === "navigate" || event.request.destination === "document";
-  const sameOrigin = new URL(event.request.url).origin === self.location.origin;
-  const isVersionedAsset =
-    sameOrigin && ["script", "style", "manifest", "image"].includes(event.request.destination);
-
-  if (isPageRequest || isVersionedAsset) {
-    event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-            if (isPageRequest) {
-              cache.put("./index.html", responseClone.clone());
-            }
-          });
-          return networkResponse;
-        })
-        .catch(() => caches.match(event.request).then((cached) => cached || caches.match("./index.html")))
-    );
+  const { request } = event;
+  if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) {
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
-
-      return fetch(event.request)
-        .then((networkResponse) => {
-          const responseClone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseClone);
-          });
-          return networkResponse;
-        })
-        .catch(() => caches.match("./index.html"));
-    })
+    fetch(request)
+      .then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      })
+      .catch(async () => {
+        const cached =
+          (await caches.match(request)) || (await caches.match(request, { ignoreSearch: true }));
+        if (cached) {
+          return cached;
+        }
+        if (request.mode === "navigate") {
+          const page = await caches.match("./index.html", { ignoreSearch: true });
+          if (page) {
+            return page;
+          }
+        }
+        return Response.error();
+      })
   );
 });

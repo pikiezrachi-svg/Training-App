@@ -8,10 +8,10 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Training Picker" />
     <title>Training Picker</title>
-    <link rel="manifest" href="manifest.webmanifest?v=20260331-4" />
-    <link rel="icon" href="icons/icon.svg?v=20260331-4" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="icons/icon.svg?v=20260331-4" />
-    <link rel="stylesheet" href="styles.css?v=20260331-4" />
+    <link rel="manifest" href="manifest.webmanifest?v=20261217-1" />
+    <link rel="icon" href="icons/icon.svg?v=20261217-1" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icons/icon.svg?v=20261217-1" />
+    <link rel="stylesheet" href="styles.css?v=20261217-1" />
   </head>
   <body>
     <div class="app-shell">
@@ -40,13 +40,11 @@
             <h2>Your completed trainings</h2>
           </div>
         </div>
-
         <div class="counter-row">
           <div class="counter-display">
             <span id="completion-count" class="completion-count">0</span>
             <span class="counter-label">completed sessions / points</span>
           </div>
-
           <div class="counter-actions">
             <button id="add-point" class="counter-button plus" type="button">
               +1 point
@@ -65,16 +63,13 @@
             <h2>Choose today’s training</h2>
           </div>
         </div>
-
         <p class="picker-note">
           The selected training opens in a focused reading window, so you do not tap
           the random button by mistake while working out.
         </p>
-
         <button id="pick-button" class="pick-button" type="button">
           Pick a random training
         </button>
-
         <div id="random-result" class="random-result empty-result">
           Save at least one training to start picking.
         </div>
@@ -98,7 +93,6 @@
               </button>
             </div>
           </div>
-
           <div id="editor-content" class="collapsible-content" hidden>
             <form id="training-form" class="training-form">
               <label for="training-title">Training title</label>
@@ -159,6 +153,33 @@
           </div>
         </section>
       </main>
+
+      <!-- NEW: backup section for moving data between phones -->
+      <section class="panel backup-panel">
+        <div class="panel-header">
+          <div>
+            <p class="section-step">Backup</p>
+            <h2>Move your trainings to another phone</h2>
+          </div>
+        </div>
+        <p class="picker-note">
+          Export saves your trainings and points to a file. On the other phone, open
+          the app and import that file.
+        </p>
+        <div class="form-actions">
+          <button id="export-button" type="button">Export backup</button>
+          <button id="import-button" class="button-secondary" type="button">
+            Import backup
+          </button>
+        </div>
+        <input
+          id="import-file"
+          type="file"
+          accept=".txt,.json,text/plain,application/json"
+          hidden
+        />
+        <p id="backup-message" class="form-message" aria-live="polite"></p>
+      </section>
     </div>
 
     <div id="training-modal" class="modal-overlay" hidden>
@@ -172,13 +193,10 @@
             ×
           </button>
         </div>
-
         <p class="modal-note">
           Keep this window open while you read the workout.
         </p>
-
         <pre id="modal-content" class="modal-content"></pre>
-
         <div class="modal-actions">
           <button id="complete-training" class="complete-button" type="button">
             I completed this training ✅
@@ -192,6 +210,6 @@
 
     <div id="celebration-layer" class="celebration-layer" aria-hidden="true"></div>
 
-    <script src="app.js?v=20260331-4"></script>
+    <script src="app.js?v=20261217-1"></script>
   </body>
 </html>
